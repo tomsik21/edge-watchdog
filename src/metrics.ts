@@ -26,3 +26,22 @@ export const unhealthyGauge = new client.Gauge({
   help: "1 if watchdog considers the system unhealthy, else 0",
 });
 register.registerMetric(unhealthyGauge);
+
+export const dockerRunning = new client.Gauge({
+  name: "watchdog_docker_running",
+  help: "1 if Docker daemon is reachable, else 0",
+});
+register.registerMetric(dockerRunning);
+
+export const dockerContainersTotal = new client.Gauge({
+  name: "watchdog_docker_containers_total",
+  help: "Number of running Docker containers",
+});
+register.registerMetric(dockerContainersTotal);
+
+export const dockerUnhealthyTotal = new client.Gauge({
+  name: "watchdog_docker_unhealthy_total",
+  help: "Number of running Docker containers in unhealthy state",
+});
+register.registerMetric(dockerUnhealthyTotal);
+

@@ -1,11 +1,15 @@
 import { config } from "./config";
 import { getDiskFreeBytes, getSystemSnapshot } from "./system";
 import type { WatchdogStatus } from "./types";
+import { getDockerStatus } from "./docker";
+
 
 
 export function buildReport() {
   const sys = getSystemSnapshot();
   const diskFree = getDiskFreeBytes();
+  const docker = getDockerStatus();
+
 
   const load1PerCore = sys.cpu.cores > 0 ? sys.cpu.load1 / sys.cpu.cores : sys.cpu.load1;
 
@@ -31,7 +35,10 @@ export function buildReport() {
     },
   ];
 
-  const failing = checks.filter((c) => !c.ok).map((c) => c.name);
+  let failing = checks.filter((c) => !c.ok).map((c) => c.name);
+
+  if (!docker.dockerRunning) failing.push("docker_down");
+  if (docker.unhealthyCount > 0) failing.push("docker_unhealthy");
 
   const status: WatchdogStatus = failing.length ? "degraded" : "ok";
 
@@ -40,6 +47,7 @@ export function buildReport() {
     status,
     failing,
     checks,
+    docker,
     system: {
       ...sys,
       disk: { freeBytes: diskFree },

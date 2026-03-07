@@ -9,9 +9,7 @@ import { getDiskFreeBytes, getSystemSnapshot } from "./system";
 import { diskFreeBytes, memFreeBytes, unhealthyGauge } from "./metrics";
 import { buildReport } from "./report";
 import { startWatchdog, getAlerts } from "./watchdog";
-
-
-
+import { getDockerStatus } from "./docker";
 
 
 export function createApp() {
@@ -33,37 +31,22 @@ export function createApp() {
   );
 
       app.get("/api/health", (_req: Request, res: Response) => {
-    healthChecks.inc();
+  healthChecks.inc();
 
-    const sys = getSystemSnapshot();
-    const diskFree = getDiskFreeBytes();
+  const report = buildReport();
 
-    if (diskFree !== null) diskFreeBytes.set(diskFree);
-    memFreeBytes.set(sys.memory.freeBytes);
+  unhealthyGauge.set(report.status === "ok" ? 0 : 1);
 
-    const load1PerCore = sys.cpu.cores > 0 ? sys.cpu.load1 / sys.cpu.cores : sys.cpu.load1;
-
-    const reasons: string[] = [];
-    if (diskFree !== null && diskFree < config.minDiskFreeBytes) reasons.push("low_disk");
-    if (sys.memory.freeBytes < config.minMemFreeBytes) reasons.push("low_memory");
-    if (load1PerCore > config.maxLoad1PerCore) reasons.push("high_load");
-
-    const unhealthy = reasons.length > 0;
-    unhealthyGauge.set(unhealthy ? 1 : 0);
-
-    res.status(unhealthy ? 503 : 200).json({
-      status: unhealthy ? "degraded" : "ok",
-      service: config.serviceName,
-      env: config.environment,
-      reasons,
-      system: {
-        ...sys,
-        disk: { freeBytes: diskFree },
-        load1PerCore,
-      },
-      timestamp: new Date().toISOString(),
-    });
+  res.status(report.status === "ok" ? 200 : 503).json({
+    status: report.status,
+    service: config.serviceName,
+    env: config.environment,
+    reasons: report.failing,
+    system: report.system,
+    timestamp: report.timestamp,
   });
+});
+
 
     app.get("/api/report", (_req: Request, res: Response) => {
     const report = buildReport();
@@ -80,6 +63,17 @@ export function createApp() {
     alerts: getAlerts()
   });
 });
+
+  app.get("/api/docker", (_req: Request, res: Response) => {
+  const d = getDockerStatus();
+  res.json({
+    dockerRunning: d.dockerRunning,
+    containersTotal: d.containers.length,
+    unhealthyCount: d.unhealthyCount,
+    containers: d.containers,
+  });
+});
+
 
 
   app.get("/", (_req: Request, res: Response) => {
