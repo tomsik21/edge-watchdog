@@ -8,8 +8,8 @@ let alerts: Alert[] = [];
 let lastDockerState: "unknown" | "ok" | "down" | "unhealthy" = "unknown";
 
 export function startWatchdog(intervalMs = 10000) {
-  setInterval(() => {
-    const report = buildReport();
+  setInterval(async () => {
+    const report = await buildReport();
 
     // Update docker metrics from report
     dockerRunning.set(report.docker.dockerRunning ? 1 : 0);

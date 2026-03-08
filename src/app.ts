@@ -10,6 +10,7 @@ import { diskFreeBytes, memFreeBytes, unhealthyGauge } from "./metrics";
 import { buildReport } from "./report";
 import { startWatchdog, getAlerts } from "./watchdog";
 import { getDockerStatus } from "./docker";
+import { buildTriage } from "./triage";
 
 
 export function createApp() {
@@ -30,10 +31,10 @@ export function createApp() {
     })
   );
 
-      app.get("/api/health", (_req: Request, res: Response) => {
+      app.get("/api/health", async (_req: Request, res: Response) => {
   healthChecks.inc();
 
-  const report = buildReport();
+  const report = await buildReport();
 
   unhealthyGauge.set(report.status === "ok" ? 0 : 1);
 
@@ -48,10 +49,10 @@ export function createApp() {
 });
 
 
-    app.get("/api/report", (_req: Request, res: Response) => {
-    const report = buildReport();
-    res.status(report.status === "ok" ? 200 : 503).json(report);
-  });
+    app.get("/api/report", async (_req: Request, res: Response) => {
+  const report = await buildReport();
+  res.status(report.status === "ok" ? 200 : 503).json(report);
+});
 
   app.get("/api/metrics", async (_req: Request, res: Response) => {
     res.setHeader("Content-Type", register.contentType);
@@ -87,6 +88,10 @@ export function createApp() {
   });
 });
 
+  app.get("/api/ai/triage", async (_req: Request, res: Response) => {
+  const triage = await buildTriage();
+  res.status(triage.status === "ok" ? 200 : 503).json(triage);
+});
 
   // minimal error handler
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

@@ -17,9 +17,9 @@ export function getDockerStatus(): DockerStatus {
   try {
     // `docker ps --format` is the cleanest way to parse output.
     const output = execSync(
-      `docker ps --format "{{.ID}}|{{.Image}}|{{.Names}}|{{.Status}}"`,
-      { encoding: "utf8" }
-    ).trim();
+  `docker ps --format "{{.ID}}|{{.Image}}|{{.Names}}|{{.Status}}" 2>/dev/null`,
+  { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }
+).trim();
 
     const containers: DockerContainer[] = output
       ? output.split("\n").map((line) => {

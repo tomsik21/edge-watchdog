@@ -2,13 +2,17 @@ import { config } from "./config";
 import { getDiskFreeBytes, getSystemSnapshot } from "./system";
 import type { WatchdogStatus } from "./types";
 import { getDockerStatus } from "./docker";
+import { checkUrl } from "./httpChecks";
 
 
 
-export function buildReport() {
+export async function buildReport() {
   const sys = getSystemSnapshot();
   const diskFree = getDiskFreeBytes();
   const docker = getDockerStatus();
+  const httpResults = await Promise.all(
+  config.httpChecks.map(url => checkUrl(url))
+);
 
 
   const load1PerCore = sys.cpu.cores > 0 ? sys.cpu.load1 / sys.cpu.cores : sys.cpu.load1;
@@ -48,6 +52,7 @@ export function buildReport() {
     failing,
     checks,
     docker,
+    http: httpResults,
     system: {
       ...sys,
       disk: { freeBytes: diskFree },
