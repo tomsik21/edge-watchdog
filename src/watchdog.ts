@@ -2,6 +2,7 @@ import { buildReport } from "./report";
 import { unhealthyGauge, dockerRunning, dockerContainersTotal, dockerUnhealthyTotal } from "./metrics";
 import { sendSlackAlert } from "./notifiers/slack";
 import type { Alert, WatchdogStatus } from "./types";
+import { recordSnapshot } from "./timeline";
 
 let currentStatus: WatchdogStatus = "ok";
 let alerts: Alert[] = [];
@@ -10,6 +11,9 @@ let lastDockerState: "unknown" | "ok" | "down" | "unhealthy" = "unknown";
 export function startWatchdog(intervalMs = 10000) {
   setInterval(async () => {
     const report = await buildReport();
+    if (report.status !== currentStatus) {
+  recordSnapshot(report.status, report.failing);
+}
 
     // Update docker metrics from report
     dockerRunning.set(report.docker.dockerRunning ? 1 : 0);

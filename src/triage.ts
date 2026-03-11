@@ -1,10 +1,12 @@
 import type { WatchdogStatus } from "./types";
 import { buildReport } from "./report";
+import { getTimeline } from "./timeline";
 
 type TriageResult = {
   status: WatchdogStatus;
   severity: "low" | "medium" | "high";
   summary: string;
+  timelineInsight: string;
   likelyCauses: string[];
   recommendedActions: string[];
   failingSignals: string[];
@@ -17,6 +19,7 @@ function unique(items: string[]) {
 
 export async function buildTriage(): Promise<TriageResult> {
   const report = await buildReport();
+  const timeline = getTimeline();
 
   const likelyCauses: string[] = [];
   const recommendedActions: string[] = [];
@@ -80,13 +83,36 @@ export async function buildTriage(): Promise<TriageResult> {
       ? "System is healthy. No failing watchdog signals were detected."
       : `System is degraded due to: ${report.failing.join(", ")}.`;
 
+      let timelineInsight = "";
+
+if (timeline.length >= 2) {
+  const previous = timeline[timeline.length - 2];
+  const current = timeline[timeline.length - 1];
+
+if (!timelineInsight && report.failing.length > 0) {
+  timelineInsight = "No recent state transition detected; current failure state is ongoing.";
+}
+
+  if (previous.status === "ok" && current.status === "degraded") {
+    timelineInsight = `System transitioned from healthy to degraded due to ${current.failing.join(", ")}.`;
+  } else if (
+    previous.failing.join(",") !== current.failing.join(",") &&
+    current.failing.length > 0
+  ) {
+    timelineInsight = `New failure signals detected: ${current.failing.join(", ")}.`;
+  } else if (previous.status === "degraded" && current.status === "ok") {
+    timelineInsight = "System recovered from a previously degraded state.";
+  }
+}
+
   return {
-    status: report.status,
-    severity,
-    summary,
-    likelyCauses: unique(likelyCauses),
-    recommendedActions: unique(recommendedActions),
-    failingSignals: report.failing,
-    timestamp: new Date().toISOString(),
+  status: report.status,
+  severity,
+  summary,
+  timelineInsight,
+  likelyCauses: unique(likelyCauses),
+  recommendedActions: unique(recommendedActions),
+  failingSignals: report.failing,
+  timestamp: new Date().toISOString(),
   };
 }

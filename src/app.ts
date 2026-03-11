@@ -11,6 +11,7 @@ import { buildReport } from "./report";
 import { startWatchdog, getAlerts } from "./watchdog";
 import { getDockerStatus } from "./docker";
 import { buildTriage } from "./triage";
+import { getTimeline } from "./timeline";
 
 
 export function createApp() {
@@ -52,6 +53,12 @@ export function createApp() {
     app.get("/api/report", async (_req: Request, res: Response) => {
   const report = await buildReport();
   res.status(report.status === "ok" ? 200 : 503).json(report);
+});
+
+    app.get("/api/timeline", (_req, res) => {
+    res.json({
+      events: getTimeline(),
+    });
 });
 
   app.get("/api/metrics", async (_req: Request, res: Response) => {
